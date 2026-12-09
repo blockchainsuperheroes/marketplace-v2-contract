@@ -1,0 +1,10 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M19/src/MarketplaceV3.sol	2026-11-02 17:57:41.806761128 -0500
+@@ -488,7 +488,6 @@
+     function _isLive(address collection, uint256 tokenId, Listing memory l) internal view returns (bool) {
+         // A disallowed collection's listings count as stale, so they can be cleared and can't all come
+         // back at their old prices if the collection is allowed again.
+-        if (!collectionAllowed[collection]) return false;
+         if (l.expiry < block.timestamp || l.nonce != sellerNonce[l.seller]) return false;
+         IERC721 nft = IERC721(collection);
+         try nft.ownerOf(tokenId) returns (address owner) {

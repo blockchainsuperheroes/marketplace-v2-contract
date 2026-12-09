@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M43/src/MarketplaceV3.sol	2026-11-02 18:31:02.929164452 -0500
+@@ -428,7 +428,7 @@
+         address holder = collectionOwner(collection);
+         if (amount != 0 && holder == address(0)) revert NotCollectionOwner();
+         creatorAllowance[collection] = amount;
+-        creatorAllowanceHolder[collection] = holder;
++        
+         emit CreatorAllowanceSet(collection, holder, amount);
+     }
+ 

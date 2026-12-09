@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M31/src/MarketplaceV3.sol	2026-11-02 18:11:59.786196317 -0500
+@@ -502,7 +502,7 @@
+     function _removeListing(address collection, uint256 tokenId) internal {
+         address seller = listings[collection][tokenId].seller;
+         delete listings[collection][tokenId];
+-        if (privateBuyer[collection][tokenId] != address(0)) delete privateBuyer[collection][tokenId];
++        
+         emit ListingRemoved(collection, tokenId, seller);
+     }
+ 

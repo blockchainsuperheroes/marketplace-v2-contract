@@ -1,0 +1,10 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M8/src/MarketplaceV3.sol	2026-11-02 17:37:01.403888799 -0500
+@@ -308,7 +308,6 @@
+         address collection = o.collection;
+         if (o.bidder == address(0) || o.expiry < block.timestamp) revert OfferNotLive();
+         if (o.bidder == msg.sender) revert SelfTrade();
+-        if (!collectionAllowed[collection]) revert CollectionNotAllowed();
+         if (tokenIds.length == 0 || tokenIds.length > o.remaining) revert BadQuantity();
+         if (o.tokensRoot != bytes32(0) && proofs.length != tokenIds.length) revert LengthMismatch();
+         o.remaining -= uint16(tokenIds.length);

@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M41/src/MarketplaceV3.sol	2026-11-02 18:28:26.635755703 -0500
+@@ -424,7 +424,7 @@
+     /// Let the collection's owner() withdraw up to `amount` of its royalty fund (replaces any earlier
+     /// allowance; type(uint256).max = open, 0 = none). The allowance belongs to the wallet that is the
+     /// owner() now: if the collection changes hands, the new owner() starts with nothing (audit F-15).
+-    function setCreatorAllowance(address collection, uint256 amount) external onlyOwner {
++    function setCreatorAllowance(address collection, uint256 amount) external {
+         address holder = collectionOwner(collection);
+         if (amount != 0 && holder == address(0)) revert NotCollectionOwner();
+         creatorAllowance[collection] = amount;

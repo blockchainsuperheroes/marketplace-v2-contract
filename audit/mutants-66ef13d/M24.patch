@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M24/src/MarketplaceV3.sol	2026-11-02 18:01:11.431211483 -0500
+@@ -415,7 +415,7 @@
+     function withdrawFloorFund(address collection, address to, uint256 amount) external onlyOwner nonReentrant {
+         if (to == address(0)) revert BadRecipient();
+         if (amount == 0 || amount > floorFundOf[collection]) revert AmountTooHigh();
+-        floorFundOf[collection] -= amount;
++        
+         (bool ok,) = to.call{value: amount}("");
+         if (!ok) revert WithdrawFailed();
+         emit FloorFundWithdrawn(collection, to, amount, msg.sender);

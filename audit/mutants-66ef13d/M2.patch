@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M2/src/MarketplaceV3.sol	2026-11-02 17:24:58.845048046 -0500
+@@ -247,7 +247,7 @@
+             BuyItem calldata it = items[i];
+             Listing memory l = listings[it.collection][it.tokenId];
+             if (l.seller == address(0)) revert NotListed();
+-            if (l.seller == msg.sender) revert SelfTrade();
++            
+             address pb = privateBuyer[it.collection][it.tokenId];
+             if (pb != address(0)) {
+                 if (pb != msg.sender) revert NotPrivateBuyer();

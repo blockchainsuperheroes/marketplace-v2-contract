@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M39/src/MarketplaceV3.sol	2026-11-02 18:25:48.245389386 -0500
+@@ -525,7 +525,7 @@
+         if (fee > 0) floorFundOf[collection] += fee;
+         if (royalty > 0) {
+             if (registered) _pay(receiver, royalty);
+-            else royaltyFundOf[collection] += royalty;
++            else floorFundOf[collection] += royalty;
+             emit RoyaltyPaid(collection, tokenId, receiver, royalty, registered);
+         }
+         _pay(seller, price - royalty);

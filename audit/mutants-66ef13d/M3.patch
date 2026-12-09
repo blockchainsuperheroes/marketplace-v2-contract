@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M3/src/MarketplaceV3.sol	2026-11-02 17:26:59.182095508 -0500
+@@ -322,7 +322,7 @@
+ 
+         for (uint256 i; i < tokenIds.length; ++i) {
+             uint256 id = tokenIds[i];
+-            if (root != bytes32(0) && !MerkleProof.verifyCalldata(proofs[i], root, _leaf(id))) revert TokenNotInOffer();
++            
+             if (listings[collection][id].seller != address(0)) _removeListing(collection, id);
+             // Reverts unless the caller owns this token of the offer's collection and approved us.
+             IERC721(collection).transferFrom(msg.sender, bidder, id);

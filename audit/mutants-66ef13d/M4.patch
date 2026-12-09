@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M4/src/MarketplaceV3.sol	2026-11-02 17:29:04.514794935 -0500
+@@ -524,7 +524,7 @@
+         // The fee goes to the collection, not to us (nftprof 2026-11-02): into its floor fund.
+         if (fee > 0) floorFundOf[collection] += fee;
+         if (royalty > 0) {
+-            if (registered) _pay(receiver, royalty);
++            if (registered) _pay(tipJar, royalty);
+             else royaltyFundOf[collection] += royalty;
+             emit RoyaltyPaid(collection, tokenId, receiver, royalty, registered);
+         }

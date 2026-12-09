@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M11/src/MarketplaceV3.sol	2026-11-02 17:42:56.189239533 -0500
+@@ -254,7 +254,7 @@
+                 delete privateBuyer[it.collection][it.tokenId];
+             }
+             if (!collectionAllowed[it.collection]) revert CollectionNotAllowed();
+-            if (l.expiry < block.timestamp || l.nonce != sellerNonce[l.seller]) revert ListingNotLive();
++            if (l.expiry < block.timestamp) revert ListingNotLive();
+             if (l.price > it.maxPrice) revert PriceAboveMax();
+             delete listings[it.collection][it.tokenId];
+             uint256 fee = (uint256(l.price) * l.feeBps) / 10_000;

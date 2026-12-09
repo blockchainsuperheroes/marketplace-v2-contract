@@ -1,0 +1,9 @@
+testMode: property
+prefix: "echidna_"
+testLimit: 1000000000
+timeout: 1800
+seqLen: 200
+workers: 8
+codeSize: 0xffffffff
+shrinkLimit: 2000
+cryticArgs: ["--foundry-compile-all"]

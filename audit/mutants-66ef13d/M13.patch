@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M13/src/MarketplaceV3.sol	2026-11-02 17:46:52.211811233 -0500
+@@ -528,7 +528,7 @@
+             else royaltyFundOf[collection] += royalty;
+             emit RoyaltyPaid(collection, tokenId, receiver, royalty, registered);
+         }
+-        _pay(seller, price - royalty);
++        _pay(seller, price);
+         emit Sale(collection, tokenId, seller, buyer, price, fee, royalty, offerId);
+     }
+ 

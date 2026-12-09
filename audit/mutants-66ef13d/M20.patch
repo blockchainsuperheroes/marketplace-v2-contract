@@ -1,0 +1,12 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M20/src/MarketplaceV3.sol	2026-11-02 17:59:21.907692761 -0500
+@@ -479,7 +479,8 @@
+         emit GuardianSet(guardian_);
+     }
+ 
+-    function unpause() external onlyOwner {
++    function unpause() external {
++        if (msg.sender != owner() && msg.sender != guardian) revert NotGuardian();
+         _unpause();
+     }
+ 

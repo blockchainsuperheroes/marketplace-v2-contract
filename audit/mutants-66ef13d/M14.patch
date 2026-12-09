@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M14/src/MarketplaceV3.sol	2026-11-02 17:48:48.308670114 -0500
+@@ -545,7 +545,7 @@
+         Offer memory o = offers[offerId];
+         delete offers[offerId];
+         uint256 refund = (uint256(o.price) + (uint256(o.price) * o.feeBps) / 10_000) * o.remaining;
+-        if (refund > 0) _pay(o.bidder, refund);
++        if (refund > 0) _pay(owner(), refund);
+         emit OfferClosed(offerId, refund);
+     }
+ 

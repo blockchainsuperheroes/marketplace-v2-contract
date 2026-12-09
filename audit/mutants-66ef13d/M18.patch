@@ -1,0 +1,10 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M18/src/MarketplaceV3.sol	2026-11-02 17:56:05.694992364 -0500
+@@ -464,7 +464,6 @@
+ 
+     /// The owner or the guardian (a hot key for emergencies) can pause; only the owner can unpause.
+     function pause() external {
+-        if (msg.sender != owner() && msg.sender != guardian) revert NotGuardian();
+         _pause();
+     }
+ 

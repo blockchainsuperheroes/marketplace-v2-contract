@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M28/src/MarketplaceV3.sol	2026-11-02 18:06:30.035040955 -0500
+@@ -268,7 +268,7 @@
+             if (tip > (spent * MAX_FEE_BPS) / 10_000) revert TipTooHigh();
+             spent += tip;
+             if (spent > msg.value) revert InsufficientPayment();
+-            _pay(tipJar, tip);
++            _pay(owner(), tip);
+             emit Tipped(msg.sender, tip);
+         }
+         if (msg.value > spent) _pay(msg.sender, msg.value - spent);

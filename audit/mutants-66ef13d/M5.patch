@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M5/src/MarketplaceV3.sol	2026-11-02 17:31:07.660361730 -0500
+@@ -338,7 +338,7 @@
+ 
+     /// Refund offers to their own bidders when winding down. Only while paused, so the owner can never
+     /// clear competing offers off a live book. Money only goes back to the bidder.
+-    function refundOffers(uint256[] calldata offerIds) external onlyOwner whenPaused nonReentrant {
++    function refundOffers(uint256[] calldata offerIds) external onlyOwner nonReentrant {
+         for (uint256 i; i < offerIds.length; ++i) {
+             if (offers[offerIds[i]].bidder != address(0)) _closeOffer(offerIds[i]);
+         }

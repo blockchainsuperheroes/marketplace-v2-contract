@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M44/src/MarketplaceV3.sol	2026-11-02 18:32:12.504481793 -0500
+@@ -426,7 +426,7 @@
+     /// owner() now: if the collection changes hands, the new owner() starts with nothing (audit F-15).
+     function setCreatorAllowance(address collection, uint256 amount) external onlyOwner {
+         address holder = collectionOwner(collection);
+-        if (amount != 0 && holder == address(0)) revert NotCollectionOwner();
++        
+         creatorAllowance[collection] = amount;
+         creatorAllowanceHolder[collection] = holder;
+         emit CreatorAllowanceSet(collection, holder, amount);

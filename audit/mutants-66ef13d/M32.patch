@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M32/src/MarketplaceV3.sol	2026-11-02 18:13:44.904786610 -0500
+@@ -522,7 +522,7 @@
+         if (currentBps < royaltyBps) royaltyBps = currentBps;
+         uint256 royalty = (price * royaltyBps) / 10_000;
+         // The fee goes to the collection, not to us (nftprof 2026-11-02): into its floor fund.
+-        if (fee > 0) floorFundOf[collection] += fee;
++        if (fee > 0) royaltyFundOf[collection] += fee;
+         if (royalty > 0) {
+             if (registered) _pay(receiver, royalty);
+             else royaltyFundOf[collection] += royalty;

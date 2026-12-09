@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M30/src/MarketplaceV3.sol	2026-11-02 18:09:59.355965111 -0500
+@@ -198,7 +198,7 @@
+         if (expiry <= block.timestamp || expiry > block.timestamp + MAX_DURATION) revert BadExpiry();
+         if (buyer == address(0)) revert ZeroAddress();
+         if (buyer == msg.sender) revert SelfTrade();
+-        _list(collection, tokenId, price, expiry, 0, 0);
++        _list(collection, tokenId, price, expiry, feeBps, 0);
+         privateBuyer[collection][tokenId] = buyer;
+         emit PrivateListed(collection, tokenId, msg.sender, buyer);
+     }

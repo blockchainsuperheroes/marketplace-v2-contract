@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M29/src/MarketplaceV3.sol	2026-11-02 18:08:14.097442529 -0500
+@@ -185,7 +185,7 @@
+         uint16 royaltyBps = _royaltyBps(collection);
+         for (uint256 i; i < tokenIds.length; ++i) {
+             _list(collection, tokenIds[i], prices[i], expiry, feeBps, royaltyBps);
+-            if (privateBuyer[collection][tokenIds[i]] != address(0)) delete privateBuyer[collection][tokenIds[i]];
++            
+         }
+     }
+ 

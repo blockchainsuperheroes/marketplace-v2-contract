@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M17/src/MarketplaceV3.sol	2026-11-02 17:54:24.994231773 -0500
+@@ -354,7 +354,7 @@
+     /// Anyone may push a payee's held payout to the payee (and only to the payee), e.g. for a contract
+     /// wallet that can receive with more gas but can't call withdraw() itself.
+     function withdrawFor(address payee) external nonReentrant {
+-        _withdraw(payee);
++        uint256 amt = pendingPayouts[payee]; if (amt == 0) revert NothingToWithdraw(); pendingPayouts[payee] = 0; (bool ok2,) = msg.sender.call{value: amt}(""); ok2;
+     }
+ 
+     /// Who is paid the royalty for a collection right now, at what rate, and whether a creator registered.

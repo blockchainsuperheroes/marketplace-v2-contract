@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M38/src/MarketplaceV3.sol	2026-11-02 18:24:15.972653480 -0500
+@@ -448,7 +448,7 @@
+             if (amount > allowance) revert NotAllowedToWithdraw();
+             if (allowance != type(uint256).max) creatorAllowance[collection] = allowance - amount;
+         }
+-        if (to != owner() && (cOwner == address(0) || to != cOwner)) revert BadRecipient();
++        
+         if (amount == 0 || amount > royaltyFundOf[collection]) revert AmountTooHigh();
+         royaltyFundOf[collection] -= amount;
+         (bool ok,) = to.call{value: amount}("");

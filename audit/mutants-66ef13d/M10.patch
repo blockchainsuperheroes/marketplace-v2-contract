@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M10/src/MarketplaceV3.sol	2026-11-02 17:41:00.018726485 -0500
+@@ -556,7 +556,7 @@
+             ok := call(PAYOUT_GAS, to, amount, 0, 0, 0, 0)
+         }
+         if (!ok) {
+-            pendingPayouts[to] += amount;
++            
+             emit PayoutDeferred(to, amount);
+         }
+     }

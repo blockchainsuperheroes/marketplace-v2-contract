@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M34/src/MarketplaceV3.sol	2026-11-02 18:17:17.443009168 -0500
+@@ -412,7 +412,7 @@
+ 
+     /// Withdraw a collection's fees to buy its floor NFTs. Our owner only; to any wallet (e.g. the one
+     /// that buys on other marketplaces).
+-    function withdrawFloorFund(address collection, address to, uint256 amount) external onlyOwner nonReentrant {
++    function withdrawFloorFund(address collection, address to, uint256 amount) external nonReentrant {
+         if (to == address(0)) revert BadRecipient();
+         if (amount == 0 || amount > floorFundOf[collection]) revert AmountTooHigh();
+         floorFundOf[collection] -= amount;

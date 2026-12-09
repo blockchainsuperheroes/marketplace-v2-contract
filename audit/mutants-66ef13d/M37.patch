@@ -1,0 +1,10 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M37/src/MarketplaceV3.sol	2026-11-02 18:22:35.539565282 -0500
+@@ -440,7 +440,6 @@
+         if (msg.sender != owner()) {
+             if (
+                 cOwner == address(0) || msg.sender != cOwner || msg.sender != creatorAllowanceHolder[collection]
+-                    || selfServeBlocked[collection]
+             ) {
+                 revert NotAllowedToWithdraw();
+             }

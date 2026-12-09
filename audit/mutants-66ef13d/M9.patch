@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M9/src/MarketplaceV3.sol	2026-11-02 17:39:10.824870832 -0500
+@@ -386,7 +386,7 @@
+     /// royalty. receiver = 0 removes it (royalties go back into the collection's floor fund).
+     function registerRoyaltyAsCreator(address collection, address receiver, uint16 bps) external {
+         if (selfServeBlocked[collection]) revert SelfServeIsBlocked();
+-        if (collectionOwner(collection) != msg.sender) revert NotCollectionOwner();
++        
+         _registerRoyalty(collection, receiver, bps);
+     }
+ 

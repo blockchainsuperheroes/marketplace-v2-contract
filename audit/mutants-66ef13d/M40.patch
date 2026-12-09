@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M40/src/MarketplaceV3.sol	2026-11-02 18:27:04.354775507 -0500
+@@ -450,7 +450,7 @@
+         }
+         if (to != owner() && (cOwner == address(0) || to != cOwner)) revert BadRecipient();
+         if (amount == 0 || amount > royaltyFundOf[collection]) revert AmountTooHigh();
+-        royaltyFundOf[collection] -= amount;
++        
+         (bool ok,) = to.call{value: amount}("");
+         if (!ok) revert WithdrawFailed();
+         emit RoyaltyFundWithdrawn(collection, to, amount, msg.sender);

@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M6/src/MarketplaceV3.sol	2026-11-02 17:33:03.853877920 -0500
+@@ -257,7 +257,7 @@
+             if (l.expiry < block.timestamp || l.nonce != sellerNonce[l.seller]) revert ListingNotLive();
+             if (l.price > it.maxPrice) revert PriceAboveMax();
+             delete listings[it.collection][it.tokenId];
+-            uint256 fee = (uint256(l.price) * l.feeBps) / 10_000;
++            uint256 fee = (uint256(l.price) * feeBps) / 10_000;
+             spent += uint256(l.price) + fee;
+             if (spent > msg.value) revert InsufficientPayment();
+             // Reverts if the seller no longer owns the NFT or revoked approval.

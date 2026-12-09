@@ -1,0 +1,37 @@
+# Tool versions in the WSL audit workspace, captured 2026-12-09
+## venv
+crytic-compile==0.3.11
+eth-wake==4.22.2
+halmos==0.3.0
+semgrep==1.183.0
+setuptools==84.2.1
+slither-analyzer==0.11.2
+solc-select==1.2.0
+z3-solver==4.12.6.0
+## vslither
+crytic-compile==0.4.2
+slither-analyzer==0.11.6
+solc-select==1.2.0
+## vhalmos
+halmos==0.3.3
+z3-solver==4.12.6.0
+## vmyth
+mythril==0.24.8
+py-solc==3.2.0
+py-solc-x==1.1.1
+setuptools==80.10.2
+z3-solver==4.12.5.0
+## binaries
+4096 .
+4096 ..
+4096 aderyn-x86_64-unknown-linux-gnu
+6269536 aderyn.tgz
+32940296 echidna
+9653507 echidna.tgz
+23748448 medusa
+11948454 medusa.tgz
+forge Version: 1.8.7
+medusa version 1.5.1
+Echidna 2.3.3
+Python 3.12.3
+Ubuntu 24.04.4 LTS

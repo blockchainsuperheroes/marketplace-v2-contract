@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M7/src/MarketplaceV3.sol	2026-11-02 17:35:10.737924043 -0500
+@@ -230,7 +230,7 @@
+     function clearStale(address collection, uint256[] calldata tokenIds) external {
+         for (uint256 i; i < tokenIds.length; ++i) {
+             Listing memory l = listings[collection][tokenIds[i]];
+-            if (l.seller != address(0) && !_isLive(collection, tokenIds[i], l)) _removeListing(collection, tokenIds[i]);
++            if (l.seller != address(0)) _removeListing(collection, tokenIds[i]);
+         }
+     }
+ 

@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M27/src/MarketplaceV3.sol	2026-11-02 18:04:48.129442263 -0500
+@@ -265,7 +265,7 @@
+             _settle(it.collection, it.tokenId, l.seller, msg.sender, l.price, fee, l.royaltyBps, 0);
+         }
+         if (tip > 0) {
+-            if (tip > (spent * MAX_FEE_BPS) / 10_000) revert TipTooHigh();
++            
+             spent += tip;
+             if (spent > msg.value) revert InsufficientPayment();
+             _pay(tipJar, tip);

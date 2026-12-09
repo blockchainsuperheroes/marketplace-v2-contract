@@ -1,0 +1,11 @@
+--- mv3/src/MarketplaceV3.sol	2026-11-02 17:21:29.898218070 -0500
++++ mut/M26/src/MarketplaceV3.sol	2026-11-02 18:03:03.321943958 -0500
+@@ -250,7 +250,7 @@
+             if (l.seller == msg.sender) revert SelfTrade();
+             address pb = privateBuyer[it.collection][it.tokenId];
+             if (pb != address(0)) {
+-                if (pb != msg.sender) revert NotPrivateBuyer();
++                
+                 delete privateBuyer[it.collection][it.tokenId];
+             }
+             if (!collectionAllowed[it.collection]) revert CollectionNotAllowed();
