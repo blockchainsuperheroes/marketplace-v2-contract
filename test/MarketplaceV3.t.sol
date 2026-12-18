@@ -19,6 +19,18 @@ contract OwnedNFT is ERC721 {
     function setOwner(address o) external { owner = o; }
 }
 
+/// A collection whose transfer can be switched to a silent no-op (a hostile or broken upgradeable
+/// contract): transferFrom returns without moving the token.
+contract NoOpTransferNFT is MockNFT {
+    bool public broken;
+    constructor() MockNFT("X") {}
+    function setBroken(bool v) external { broken = v; }
+    function transferFrom(address from, address to, uint256 id) public override {
+        if (broken) return;
+        super.transferFrom(from, to, id);
+    }
+}
+
 /// A seller wallet that rejects payments until told to accept them (e.g. a smart wallet with no receive()).
 contract PickySeller {
     bool public accept;
@@ -855,5 +867,65 @@ contract MarketplaceV3Test is Test {
         vm.prank(buyer);
         (bool ok,) = address(m).call{value: 1 ether}("");
         assertFalse(ok);
+    }
+
+    // ───────── delivery check and batch admin ─────────
+
+    function test_buy_revertsWhenCollectionTransferIsANoOp_noMoneyMoves() public {
+        NoOpTransferNFT x = new NoOpTransferNFT();
+        vm.prank(owner);
+        m.setCollectionAllowed(address(x), true);
+        x.mint(alice, 7);
+        vm.prank(alice);
+        x.setApprovalForAll(address(m), true);
+        _list(alice, x, 7, 1 ether);
+        x.setBroken(true);
+        uint256 before = buyer.balance;
+        vm.expectRevert(PentagonMarketplaceV3.TransferNotDelivered.selector);
+        _buy(buyer, x, 7, 1 ether, 1.025 ether);
+        assertEq(buyer.balance, before);
+        assertEq(alice.balance, 0);
+        assertEq(m.floorFundOf(address(x)), 0);
+        assertEq(x.ownerOf(7), alice);
+        (address seller,,,,,) = m.listings(address(x), 7);
+        assertEq(seller, alice); // listing untouched: the whole buy reverted
+    }
+
+    function test_acceptOffer_revertsWhenCollectionTransferIsANoOp_escrowStays() public {
+        NoOpTransferNFT x = new NoOpTransferNFT();
+        vm.prank(owner);
+        m.setCollectionAllowed(address(x), true);
+        x.mint(alice, 8);
+        vm.prank(alice);
+        x.setApprovalForAll(address(m), true);
+        vm.prank(buyer);
+        uint256 id = m.placeOffer{value: 1.025 ether}(address(x), 1 ether, 1, block.timestamp + 7 days, bytes32(0));
+        x.setBroken(true);
+        vm.prank(alice);
+        vm.expectRevert(PentagonMarketplaceV3.TransferNotDelivered.selector);
+        m.acceptOffer(id, _ids(8), new bytes32[][](0));
+        assertEq(alice.balance, 0);
+        assertEq(address(m).balance, 1.025 ether); // still escrowed for the bidder
+        (address bidder,,,,,,,) = m.offers(id);
+        assertEq(bidder, buyer);
+    }
+
+    function test_batchAdmin_allowAndBlockMany_onlyOwner() public {
+        address[] memory cs = new address[](2);
+        cs[0] = makeAddr("c1");
+        cs[1] = makeAddr("c2");
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        m.setCollectionsAllowed(cs, true);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        m.setSelfServeBlockedMany(cs, true);
+        vm.startPrank(owner);
+        m.setCollectionsAllowed(cs, true);
+        m.setSelfServeBlockedMany(cs, true);
+        vm.stopPrank();
+        assertTrue(m.collectionAllowed(cs[0]) && m.collectionAllowed(cs[1]));
+        assertTrue(m.selfServeBlocked(cs[0]) && m.selfServeBlocked(cs[1]));
+        vm.prank(owner);
+        m.setCollectionsAllowed(cs, false);
+        assertFalse(m.collectionAllowed(cs[0]) || m.collectionAllowed(cs[1]));
     }
 }

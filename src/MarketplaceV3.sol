@@ -44,6 +44,8 @@ interface IOwnableCollection {
 /// - Offers name one collection and are only filled with that collection's tokens. An offer may
 ///   restrict which tokens fill it with a Merkle root of token ids (trait offers, single-item offers).
 /// - Payouts are pushed with a gas limit; if a receiver rejects them they are kept for withdraw().
+/// - Every buy and offer fill checks ownerOf afterwards: if the NFT did not reach the buyer, the whole
+///   transaction reverts, so no money moves (guards against a collection whose transfer is a no-op).
 /// - Owner powers: fee, royalties, tip jar, floor- and royalty-fund withdrawals and creator allowances (above), which collections trade, pause / unpause,
 ///   naming a guardian (a hot key that can only pause), and, while paused, refunding offers to their
 ///   bidders. The owner can never move anyone's NFT or money elsewhere.
@@ -161,6 +163,7 @@ contract PentagonMarketplaceV3 is Ownable2Step, ReentrancyGuard, Pausable {
     error NotAllowedToWithdraw();
     error BadRecipient();
     error AmountTooHigh();
+    error TransferNotDelivered();
 
     constructor(address owner_, address tipJar_, uint16 feeBps_, uint16 defaultRoyaltyBps_)
         Ownable(owner_)
@@ -262,6 +265,8 @@ contract PentagonMarketplaceV3 is Ownable2Step, ReentrancyGuard, Pausable {
             if (spent > msg.value) revert InsufficientPayment();
             // Reverts if the seller no longer owns the NFT or revoked approval.
             IERC721(it.collection).transferFrom(l.seller, msg.sender, it.tokenId);
+            // Never pay out for an NFT that did not arrive (a collection whose transfer is a silent no-op).
+            if (IERC721(it.collection).ownerOf(it.tokenId) != msg.sender) revert TransferNotDelivered();
             _settle(it.collection, it.tokenId, l.seller, msg.sender, l.price, fee, l.royaltyBps, 0);
         }
         if (tip > 0) {
@@ -326,6 +331,7 @@ contract PentagonMarketplaceV3 is Ownable2Step, ReentrancyGuard, Pausable {
             if (listings[collection][id].seller != address(0)) _removeListing(collection, id);
             // Reverts unless the caller owns this token of the offer's collection and approved us.
             IERC721(collection).transferFrom(msg.sender, bidder, id);
+            if (IERC721(collection).ownerOf(id) != bidder) revert TransferNotDelivered();
             _settle(collection, id, msg.sender, bidder, price, fee, royaltyBps, offerId);
         }
     }
@@ -369,6 +375,22 @@ contract PentagonMarketplaceV3 is Ownable2Step, ReentrancyGuard, Pausable {
     function setCollectionAllowed(address collection, bool allowed) external onlyOwner {
         collectionAllowed[collection] = allowed;
         emit CollectionAllowed(collection, allowed);
+    }
+
+    /// Allow or stop many collections in one transaction (launch set-up).
+    function setCollectionsAllowed(address[] calldata collections, bool allowed) external onlyOwner {
+        for (uint256 i; i < collections.length; ++i) {
+            collectionAllowed[collections[i]] = allowed;
+            emit CollectionAllowed(collections[i], allowed);
+        }
+    }
+
+    /// Block (or allow again) creator self-serve for many collections in one transaction.
+    function setSelfServeBlockedMany(address[] calldata collections, bool blocked) external onlyOwner {
+        for (uint256 i; i < collections.length; ++i) {
+            selfServeBlocked[collections[i]] = blocked;
+            emit SelfServeBlocked(collections[i], blocked);
+        }
     }
 
     /// New fee applies to listings and offers made from now on; existing ones keep theirs.
