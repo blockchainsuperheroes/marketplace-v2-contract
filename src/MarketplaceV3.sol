@@ -2,6 +2,7 @@
 pragma solidity ^0.8.20;
 
 import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
@@ -49,7 +50,10 @@ interface IOwnableCollection {
 /// - Owner powers: fee, royalties, tip jar, floor- and royalty-fund withdrawals and creator allowances (above), which collections trade, pause / unpause,
 ///   naming a guardian (a hot key that can only pause), and, while paused, refunding offers to their
 ///   bidders. The owner can never move anyone's NFT or money elsewhere.
-contract PentagonMarketplaceV3 is Ownable2Step, ReentrancyGuard, Pausable {
+/// Deployed behind a TransparentUpgradeableProxy (as VaultDrops): the proxy's ProxyAdmin is owned by
+/// the hardware wallet, which alone can upgrade the code. Storage is append-only: a new version may add
+/// state variables after the last one below, never reorder, retype or remove existing ones.
+contract PentagonMarketplaceV3 is Initializable, Ownable2Step, ReentrancyGuard, Pausable {
     uint256 public constant MAX_FEE_BPS = 500;
     uint256 public constant MAX_ROYALTY_BPS = 1000;
     uint256 public constant MAX_DURATION = 180 days;
@@ -165,14 +169,37 @@ contract PentagonMarketplaceV3 is Ownable2Step, ReentrancyGuard, Pausable {
     error AmountTooHigh();
     error TransferNotDelivered();
 
-    constructor(address owner_, address tipJar_, uint16 feeBps_, uint16 defaultRoyaltyBps_)
-        Ownable(owner_)
-    {
-        if (tipJar_ == address(0)) revert ZeroAddress();
+    /// The bare implementation is inert: it can never be initialized or used.
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() Ownable(address(0xdEaD)) {
+        _disableInitializers();
+    }
+
+    /// Runs once, inside the proxy's own deploy transaction. Sets the owner (the hardware wallet), the
+    /// tip jar and rates, allows the launch collections and, if asked, blocks creator self-serve for them
+    /// (audit F-6: a collection's owner() could otherwise raise its royalty just before a listing lands).
+    function initialize(
+        address owner_,
+        address tipJar_,
+        uint16 feeBps_,
+        uint16 defaultRoyaltyBps_,
+        address[] calldata collections,
+        bool blockSelfServe
+    ) external initializer {
+        if (owner_ == address(0) || tipJar_ == address(0)) revert ZeroAddress();
+        _transferOwnership(owner_);
         tipJar = tipJar_;
         emit TipJarSet(tipJar_);
         _setFee(feeBps_);
         _setDefaultRoyalty(defaultRoyaltyBps_);
+        for (uint256 i; i < collections.length; ++i) {
+            collectionAllowed[collections[i]] = true;
+            emit CollectionAllowed(collections[i], true);
+            if (blockSelfServe) {
+                selfServeBlocked[collections[i]] = true;
+                emit SelfServeBlocked(collections[i], true);
+            }
+        }
     }
 
     // ───────────────────────────── Listings ─────────────────────────────

@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {StdInvariant} from "forge-std/StdInvariant.sol";
 import {console2} from "forge-std/console2.sol";
 import {PentagonMarketplaceV3 as M} from "../src/MarketplaceV3.sol";
+import {deployV3} from "./utils/DeployV3.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
@@ -176,7 +177,7 @@ contract Handler is Test {
     constructor() {
         owner = makeAddr("owner");
         address t1 = makeAddr("tipJar1");
-        m = new M(owner, t1, 250, 250);
+        m = deployV3(owner, t1, 250, 250);
         gTipJar = t1;
         for (uint256 i; i < 3; ++i) {
             nfts[i] = new InvNFT(string(abi.encodePacked("C", vm.toString(i))));
@@ -1596,7 +1597,7 @@ contract MarketplaceV3FuzzTest is Test {
     address creator = makeAddr("creator");
 
     function setUp() public {
-        m = new M(owner, tipJar, 250, 250);
+        m = deployV3(owner, tipJar, 250, 250);
         a = new InvNFT("A");
         vm.prank(owner);
         m.setCollectionAllowed(address(a), true);
@@ -2215,7 +2216,7 @@ contract MarketplaceV3SymbolicTest is Test {
     address creator = address(0x6000);
 
     function setUp() public {
-        m = new M(owner, tipJar, 250, 250);
+        m = deployV3(owner, tipJar, 250, 250);
         a = new InvNFT("A");
         b = new InvNFT("B");
         vm.startPrank(owner);
@@ -2505,7 +2506,7 @@ contract LaunchCollectionsForkTest is Test {
             return;
         }
         vm.createSelectFork(rpc);
-        m = new M(owner, makeAddr("tipJar"), 250, 250);
+        m = deployV3(owner, makeAddr("tipJar"), 250, 250);
         uint256 bad;
         for (uint256 i; i < cs.length; ++i) {
             if (vm.envOr("ONLY", address(0)) != address(0) && cs[i] != vm.envOr("ONLY", address(0))) continue;

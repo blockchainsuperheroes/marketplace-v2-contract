@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>Deploy KeepMine Marketplace V3</title>
+<style>
+  :root{--bg:#0a0a0b;--surf:#121215;--line:#26262d;--tx:#f4f4f5;--tx2:#a1a1aa;--gold:#f5c542;--ok:#4ade80;--bad:#f87171}
+  body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,Segoe UI,Arial}
+  main{max-width:760px;margin:32px auto;padding:0 16px}
+  h1{font-size:24px;margin:0 0 4px} h2{font-size:16px;margin:0 0 8px}
+  .muted{color:var(--tx2)} .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all}
+  .card{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)} .row:last-child{border:0}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--gold)}
+  label{display:block;margin:10px 0 4px;color:var(--tx2)}
+  input,textarea{width:100%;box-sizing:border-box;background:#0d0d10;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:8px;font:12px ui-monospace,Consolas,monospace}
+  textarea{height:120px}
+  button{background:var(--gold);color:#000;border:0;border-radius:6px;padding:10px 16px;font-weight:700;cursor:pointer;margin-top:12px}
+  button:disabled{opacity:.4;cursor:not-allowed} button.sec{background:transparent;color:var(--tx);border:1px solid var(--line)}
+  pre{white-space:pre-wrap;background:#0d0d10;border:1px solid var(--line);border-radius:6px;padding:10px;font-size:12px}
+</style></head>
+<body><main>
+<h1>Deploy KeepMine Marketplace V3</h1>
+<p class="muted">Deploys the marketplace behind an upgradeable proxy in two signatures. <b>1</b>: the contract code (implementation). <b>2</b>: the proxy, which in the same transaction sets the owner, fee, default royalty, tip jar and the __N_COLLECTIONS__ allowed collections, and blocks creator self-serve for them. The <b>owner</b> below owns both the marketplace and the upgrade rights (ProxyAdmin), so only that wallet can ever change the code. Rehearse on Sepolia first, then repeat on Ethereum. This page holds no key; your wallet signs.</p>
+<p class="muted mono">Built from marketplace-v2-contract commit __COMMIT__ · implementation sha256 __IMPL_SHA__ · proxy sha256 __PROXY_SHA__ · solc 0.8.24, cancun, via_ir, 200 runs</p>
+
+<div class="card">
+  <h2>Wallet</h2>
+  <div class="row"><span>Connected wallet</span><span id="acct" class="mono">not connected</span></div>
+  <div class="row"><span>Network</span><span id="net" class="mono">—</span></div>
+  <button id="connect">Connect wallet</button>
+</div>
+
+<div class="card">
+  <h2>Settings</h2>
+  <label>Owner (marketplace owner and ProxyAdmin owner: the hardware wallet)</label>
+  <input id="owner" value="0xB2e3e82a95f5c4c47E30A5b420Ac4f99d32EF61f"/>
+  <label>Tip jar (optional buyer tips go here)</label>
+  <input id="tip" value="0xB2e3e82a95f5c4c47E30A5b420Ac4f99d32EF61f"/>
+  <label>Buyer fee, basis points (100 = 1%, max 500), to each collection's floor fund</label>
+  <input id="fee" value="100"/>
+  <label>Default royalty, basis points (50 = 0.5%, max 1000), held per collection</label>
+  <input id="roy" value="50"/>
+  <label>Allowed collections, one address per line (__N_COLLECTIONS__ from docs/LAUNCH-COLLECTIONS-ETH.md)</label>
+  <textarea id="cols">__COLLECTIONS__</textarea>
+  <label><input type="checkbox" id="block" checked style="width:auto"/> Block creator self-serve for these collections (recommended: stops a collection owner raising its royalty just before a listing; you can unblock one later)</label>
+  <div id="check" class="muted"></div>
+</div>
+
+<div class="card">
+  <h2>Step 1 · Deploy the implementation</h2>
+  <div class="row"><span>Implementation</span><span id="impl" class="mono">—</span></div>
+  <button id="b1" disabled>Sign step 1</button>
+</div>
+
+<div class="card">
+  <h2>Step 2 · Deploy the proxy and initialize</h2>
+  <div class="row"><span>Marketplace (proxy): the address the site uses</span><span id="proxy" class="mono">—</span></div>
+  <button id="b2" disabled>Sign step 2</button>
+</div>
+
+<div class="card">
+  <h2>Step 3 · Check on chain</h2>
+  <button id="b3" class="sec" disabled>Read back from chain</button>
+  <div id="checks"></div>
+  <p class="muted">Send the summary below to the backend session; it goes into the site's V3 config (address and deploy block).</p>
+  <pre id="out">—</pre>
+  <button id="reset" class="sec">Start over on this network</button>
+</div>
+
+<script>
+const IMPL_CODE = "__IMPL_BYTECODE__";
+const PROXY_CODE = "__PROXY_BYTECODE__";
+const COMMIT = "__COMMIT__";
+const NETS = { "0x1": "Ethereum mainnet", "0xaa36a7": "Sepolia (rehearsal)" };
+const ADMIN_SLOT = "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103";
+const SEL = { initialize: "a3009e9c", owner: "8da5cb5b", feeBps: "24a9d853", defaultRoyaltyBps: "18d33e41",
+  tipJar: "7aaceb95", collectionAllowed: "9c742586", selfServeBlocked: "4cb36249", pendingOwner: "e30c3978" };
+const $ = (id) => document.getElementById(id);
+const eth = window.ethereum;
+let acct = null, chain = null;
+
+const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a);
+const pad = (h) => h.padStart(64, "0");
+const encAddr = (a) => pad(a.slice(2).toLowerCase());
+const encUint = (n) => pad(BigInt(n).toString(16));
+const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+
+function store(k, v) { try { localStorage.setItem("mv3:" + chain + ":" + k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem("mv3:" + chain + ":" + k); } catch (e) { return null; } }
+
+function settings() {
+  const owner = $("owner").value.trim(), tip = $("tip").value.trim();
+  const fee = Number($("fee").value), roy = Number($("roy").value);
+  const cols = $("cols").value.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
+  const errs = [];
+  if (!isAddr(owner)) errs.push("owner is not an address");
+  if (!isAddr(tip)) errs.push("tip jar is not an address");
+  if (!Number.isInteger(fee) || fee < 0 || fee > 500) errs.push("fee must be 0–500");
+  if (!Number.isInteger(roy) || roy < 0 || roy > 1000) errs.push("royalty must be 0–1000");
+  const bad = cols.filter((c) => !isAddr(c));
+  if (bad.length) errs.push("not addresses: " + bad.join(", "));
+  if (new Set(cols.map((c) => c.toLowerCase())).size !== cols.length) errs.push("duplicate collections");
+  return { owner, tip, fee, roy, cols, block: $("block").checked, errs };
+}
+
+function initData(s) {
+  const head = encAddr(s.owner) + encAddr(s.tip) + encUint(s.fee) + encUint(s.roy) + encUint(6 * 32) + encUint(s.block ? 1 : 0);
+  const tail = encUint(s.cols.length) + s.cols.map(encAddr).join("");
+  return SEL.initialize + head + tail;
+}
+
+function proxyDeployData(impl, s) {
+  const data = initData(s);
+  const len = data.length / 2;
+  const padded = data.padEnd(Math.ceil(data.length / 64) * 64, "0");
+  return PROXY_CODE + encAddr(impl) + encAddr(s.owner) + encUint(96) + encUint(len) + padded;
+}
+
+async function call(to, data) { return eth.request({ method: "eth_call", params: [{ to, data: "0x" + data }, "latest"] }); }
+const word2addr = (w) => "0x" + w.slice(-40);
+
+async function waitReceipt(hash, el) {
+  for (let i = 0; i < 400; i++) {
+    const r = await eth.request({ method: "eth_getTransactionReceipt", params: [hash] });
+    if (r) return r;
+    el.textContent = "waiting for the block… " + short(hash);
+    await new Promise((res) => setTimeout(res, 3000));
+  }
+  throw new Error("no receipt after 20 minutes: check the transaction in your wallet");
+}
+
+async function send(data, el) {
+  const tx = { from: acct, data };
+  try { const g = await eth.request({ method: "eth_estimateGas", params: [tx] }); el.textContent = "estimated gas " + BigInt(g).toString() + "; confirm in your wallet"; }
+  catch (e) { el.innerHTML = '<span class="bad">gas estimate failed: ' + (e.message || e) + "</span>"; throw e; }
+  const hash = await eth.request({ method: "eth_sendTransaction", params: [tx] });
+  const r = await waitReceipt(hash, el);
+  if (r.status !== "0x1") throw new Error("transaction failed: " + hash);
+  return r;
+}
+
+function refresh() {
+  const s = settings();
+  const net = NETS[chain];
+  $("acct").textContent = acct || "not connected";
+  $("net").innerHTML = chain ? (net ? '<span class="ok">' + net + "</span>" : '<span class="bad">unsupported (' + chain + "): switch to Sepolia or Ethereum</span>") : "—";
+  const msgs = [...s.errs];
+  if (acct && isAddr(s.owner) && s.owner.toLowerCase() !== acct.toLowerCase()) msgs.push("note: the owner is not the connected wallet; only the owner can upgrade or administer later");
+  $("check").innerHTML = msgs.length ? msgs.map((m) => '<div class="' + (m.startsWith("note") ? "warn" : "bad") + '">' + m + "</div>").join("") : '<span class="ok">settings look right: ' + s.cols.length + " collections</span>";
+  const impl = chain && load("impl"), proxy = chain && load("proxy");
+  $("impl").textContent = impl || "—";
+  $("proxy").textContent = proxy || "—";
+  const ready = acct && net && !s.errs.length;
+  $("b1").disabled = !ready || !!impl;
+  $("b2").disabled = !ready || !impl || !!proxy;
+  $("b3").disabled = !(acct && net && proxy);
+}
+
+$("connect").onclick = async () => {
+  if (!eth) { alert("No browser wallet found. Open this page in a browser with MetaMask, Rabby or Frame connected to the hardware wallet."); return; }
+  [acct] = await eth.request({ method: "eth_requestAccounts" });
+  chain = await eth.request({ method: "eth_chainId" });
+  eth.on && eth.on("chainChanged", (c) => { chain = c; refresh(); });
+  eth.on && eth.on("accountsChanged", (a) => { acct = a[0] || null; refresh(); });
+  refresh();
+};
+
+$("b1").onclick = async () => {
+  try { const r = await send(IMPL_CODE, $("impl")); store("impl", r.contractAddress); refresh(); }
+  catch (e) { $("impl").innerHTML = '<span class="bad">' + (e.message || e) + "</span>"; }
+};
+
+$("b2").onclick = async () => {
+  const s = settings();
+  try {
+    const r = await send(proxyDeployData(load("impl"), s), $("proxy"));
+    store("proxy", r.contractAddress); store("block", BigInt(r.blockNumber).toString()); refresh(); $("b3").click();
+  } catch (e) { $("proxy").innerHTML = '<span class="bad">' + (e.message || e) + "</span>"; }
+};
+
+$("b3").onclick = async () => {
+  const s = settings(), proxy = load("proxy"), rows = [];
+  const ok = (good, label, val) => rows.push('<div class="row"><span>' + label + '</span><span class="mono ' + (good ? "ok" : "bad") + '">' + val + "</span></div>");
+  const owner = word2addr(await call(proxy, SEL.owner));
+  ok(owner.toLowerCase() === s.owner.toLowerCase(), "owner()", owner);
+  const pend = word2addr(await call(proxy, SEL.pendingOwner));
+  ok(/^0x0+$/.test(pend), "pendingOwner()", pend);
+  const admin = word2addr(await eth.request({ method: "eth_getStorageAt", params: [proxy, ADMIN_SLOT, "latest"] }));
+  const adminOwner = word2addr(await call(admin, SEL.owner));
+  ok(adminOwner.toLowerCase() === s.owner.toLowerCase(), "ProxyAdmin " + short(admin) + " owner()", adminOwner);
+  const fee = Number(BigInt(await call(proxy, SEL.feeBps))), roy = Number(BigInt(await call(proxy, SEL.defaultRoyaltyBps)));
+  ok(fee === s.fee, "feeBps()", fee); ok(roy === s.roy, "defaultRoyaltyBps()", roy);
+  const tip = word2addr(await call(proxy, SEL.tipJar)); ok(tip.toLowerCase() === s.tip.toLowerCase(), "tipJar()", tip);
+  let allowed = 0, blocked = 0;
+  for (const c of s.cols) {
+    if (BigInt(await call(proxy, SEL.collectionAllowed + encAddr(c))) === 1n) allowed++;
+    if (BigInt(await call(proxy, SEL.selfServeBlocked + encAddr(c))) === 1n) blocked++;
+  }
+  ok(allowed === s.cols.length, "collections allowed", allowed + " / " + s.cols.length);
+  ok(blocked === (s.block ? s.cols.length : 0), "self-serve blocked", blocked + " / " + s.cols.length);
+  $("checks").innerHTML = rows.join("");
+  $("out").textContent = JSON.stringify({ chainId: parseInt(chain, 16), network: NETS[chain], marketplace: proxy, implementation: load("impl"),
+    proxyAdmin: admin, owner, deployBlock: load("block"), feeBps: fee, defaultRoyaltyBps: roy, tipJar: tip, collections: s.cols.length,
+    selfServeBlocked: s.block, contractCommit: COMMIT }, null, 2);
+};
+
+$("reset").onclick = () => {
+  if (!chain || !confirm("Forget the addresses saved for " + (NETS[chain] || chain) + " on this browser? (Contracts already deployed stay on chain.)")) return;
+  try { ["impl", "proxy", "block"].forEach((k) => localStorage.removeItem("mv3:" + chain + ":" + k)); } catch (e) {}
+  refresh();
+};
+
+["owner", "tip", "fee", "roy", "cols", "block"].forEach((id) => $(id).addEventListener("input", refresh));
+refresh();
+</script>
+</main></body></html>
