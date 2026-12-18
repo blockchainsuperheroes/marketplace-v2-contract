@@ -3,13 +3,14 @@
 The page deploys MarketplaceV3 behind a TransparentUpgradeableProxy from a browser wallet (a hardware
 wallet through MetaMask / Rabby / Frame): 1) the implementation, 2) the proxy, whose deploy runs
 initialize(). Nothing here holds a key; the page only asks the connected wallet to sign.
-Usage: python3 -I tools/build_deploy_page.py [launch-collections.txt]
+Usage: forge build --out /tmp/out-v3 && FORGE_OUT=/tmp/out-v3 python3 -I tools/build_deploy_page.py
 """
-import hashlib, json, pathlib, re, subprocess, sys
+import hashlib, json, os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-impl = json.loads((ROOT / "out/MarketplaceV3.sol/PentagonMarketplaceV3.json").read_text())
-proxy = json.loads((ROOT / "out/TransparentUpgradeableProxy.sol/TransparentUpgradeableProxy.json").read_text())
+OUT = pathlib.Path(os.environ.get("FORGE_OUT", ROOT / "out"))
+impl = json.loads((OUT / "MarketplaceV3.sol/PentagonMarketplaceV3.json").read_text())
+proxy = json.loads((OUT / "TransparentUpgradeableProxy.sol/TransparentUpgradeableProxy.json").read_text())
 IMPL = impl["bytecode"]["object"]
 PROXY = proxy["bytecode"]["object"]
 assert IMPL.startswith("0x") and PROXY.startswith("0x")
