@@ -3,6 +3,11 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {PentagonMarketplaceV3} from "../src/MarketplaceV3.sol";
+import {deployV3, deployV3Proxy} from "./utils/DeployV3.sol";
+import {ProxyAdmin} from "@openzeppelin/contracts/proxy/transparent/ProxyAdmin.sol";
+import {ITransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
+import {ERC1967Utils} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Utils.sol";
+import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
@@ -17,6 +22,18 @@ contract OwnedNFT is ERC721 {
     constructor(address o) ERC721("O", "O") { owner = o; }
     function mint(address to, uint256 id) external { _mint(to, id); }
     function setOwner(address o) external { owner = o; }
+}
+
+/// A collection whose transfer can be switched to a silent no-op (a hostile or broken upgradeable
+/// contract): transferFrom returns without moving the token.
+contract NoOpTransferNFT is MockNFT {
+    bool public broken;
+    constructor() MockNFT("X") {}
+    function setBroken(bool v) external { broken = v; }
+    function transferFrom(address from, address to, uint256 id) public override {
+        if (broken) return;
+        super.transferFrom(from, to, id);
+    }
 }
 
 /// A seller wallet that rejects payments until told to accept them (e.g. a smart wallet with no receive()).
@@ -35,6 +52,11 @@ contract PickySeller {
     receive() external payable { require(accept, "no"); }
 }
 
+/// A later version for the upgrade test: same storage, one new function.
+contract PentagonMarketplaceV3b is PentagonMarketplaceV3 {
+    function version() external pure returns (uint256) { return 2; }
+}
+
 contract MarketplaceV3Test is Test {
     PentagonMarketplaceV3 m;
     MockNFT a;
@@ -48,7 +70,7 @@ contract MarketplaceV3Test is Test {
     address creator = makeAddr("creator");
 
     function setUp() public {
-        m = new PentagonMarketplaceV3(owner, treasury, 250, 250);
+        m = deployV3(owner, treasury, 250, 250);
         a = new MockNFT("A");
         b = new MockNFT("B");
         vm.startPrank(owner);
@@ -252,8 +274,9 @@ contract MarketplaceV3Test is Test {
         vm.expectRevert(PentagonMarketplaceV3.BpsTooHigh.selector);
         m.registerRoyalty(address(a), creator, 1001);
         vm.stopPrank();
+        address impl = address(new PentagonMarketplaceV3());
         vm.expectRevert(PentagonMarketplaceV3.BpsTooHigh.selector);
-        new PentagonMarketplaceV3(owner, treasury, 501, 250);
+        deployV3Proxy(impl, owner, treasury, 501, 250, new address[](0), false);
     }
 
     function test_registeredCreator_getsRoyalty_andCollectionErc2981IsIgnored() public {
@@ -855,5 +878,114 @@ contract MarketplaceV3Test is Test {
         vm.prank(buyer);
         (bool ok,) = address(m).call{value: 1 ether}("");
         assertFalse(ok);
+    }
+
+    // ───────── delivery check and batch admin ─────────
+
+    function test_buy_revertsWhenCollectionTransferIsANoOp_noMoneyMoves() public {
+        NoOpTransferNFT x = new NoOpTransferNFT();
+        vm.prank(owner);
+        m.setCollectionAllowed(address(x), true);
+        x.mint(alice, 7);
+        vm.prank(alice);
+        x.setApprovalForAll(address(m), true);
+        _list(alice, x, 7, 1 ether);
+        x.setBroken(true);
+        uint256 before = buyer.balance;
+        vm.expectRevert(PentagonMarketplaceV3.TransferNotDelivered.selector);
+        _buy(buyer, x, 7, 1 ether, 1.025 ether);
+        assertEq(buyer.balance, before);
+        assertEq(alice.balance, 0);
+        assertEq(m.floorFundOf(address(x)), 0);
+        assertEq(x.ownerOf(7), alice);
+        (address seller,,,,,) = m.listings(address(x), 7);
+        assertEq(seller, alice); // listing untouched: the whole buy reverted
+    }
+
+    function test_acceptOffer_revertsWhenCollectionTransferIsANoOp_escrowStays() public {
+        NoOpTransferNFT x = new NoOpTransferNFT();
+        vm.prank(owner);
+        m.setCollectionAllowed(address(x), true);
+        x.mint(alice, 8);
+        vm.prank(alice);
+        x.setApprovalForAll(address(m), true);
+        vm.prank(buyer);
+        uint256 id = m.placeOffer{value: 1.025 ether}(address(x), 1 ether, 1, block.timestamp + 7 days, bytes32(0));
+        x.setBroken(true);
+        vm.prank(alice);
+        vm.expectRevert(PentagonMarketplaceV3.TransferNotDelivered.selector);
+        m.acceptOffer(id, _ids(8), new bytes32[][](0));
+        assertEq(alice.balance, 0);
+        assertEq(address(m).balance, 1.025 ether); // still escrowed for the bidder
+        (address bidder,,,,,,,) = m.offers(id);
+        assertEq(bidder, buyer);
+    }
+
+    function test_batchAdmin_allowAndBlockMany_onlyOwner() public {
+        address[] memory cs = new address[](2);
+        cs[0] = makeAddr("c1");
+        cs[1] = makeAddr("c2");
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        m.setCollectionsAllowed(cs, true);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        m.setSelfServeBlockedMany(cs, true);
+        vm.startPrank(owner);
+        m.setCollectionsAllowed(cs, true);
+        m.setSelfServeBlockedMany(cs, true);
+        vm.stopPrank();
+        assertTrue(m.collectionAllowed(cs[0]) && m.collectionAllowed(cs[1]));
+        assertTrue(m.selfServeBlocked(cs[0]) && m.selfServeBlocked(cs[1]));
+        vm.prank(owner);
+        m.setCollectionsAllowed(cs, false);
+        assertFalse(m.collectionAllowed(cs[0]) || m.collectionAllowed(cs[1]));
+    }
+
+    // ───────── proxy ─────────
+
+    function _admin() internal view returns (ProxyAdmin) {
+        return ProxyAdmin(address(uint160(uint256(vm.load(address(m), ERC1967Utils.ADMIN_SLOT)))));
+    }
+
+    function test_proxy_ownerOwnsMarketAndUpgradeRights() public view {
+        assertEq(m.owner(), owner);
+        assertEq(_admin().owner(), owner);
+    }
+
+    function test_proxy_cannotInitializeTwice_norTheImplementation() public {
+        address[] memory none = new address[](0);
+        vm.expectRevert(Initializable.InvalidInitialization.selector);
+        m.initialize(alice, alice, 0, 0, none, false);
+        PentagonMarketplaceV3 impl = new PentagonMarketplaceV3();
+        vm.expectRevert(Initializable.InvalidInitialization.selector);
+        impl.initialize(alice, alice, 0, 0, none, false);
+    }
+
+    function test_proxy_initializeAllowsCollectionsAndBlocksSelfServe() public {
+        address[] memory cs = new address[](2);
+        cs[0] = address(a);
+        cs[1] = address(b);
+        PentagonMarketplaceV3 m2 = deployV3Proxy(address(new PentagonMarketplaceV3()), owner, treasury, 100, 50, cs, true);
+        assertTrue(m2.collectionAllowed(address(a)) && m2.collectionAllowed(address(b)));
+        assertTrue(m2.selfServeBlocked(address(a)) && m2.selfServeBlocked(address(b)));
+        assertEq(m2.feeBps(), 100);
+        assertEq(m2.defaultRoyaltyBps(), 50);
+        assertEq(m2.tipJar(), treasury);
+    }
+
+    function test_proxy_onlyAdminOwnerUpgrades_andStateSurvives() public {
+        _list(alice, a, 1, 1 ether);
+        address v2 = address(new PentagonMarketplaceV3b());
+        ProxyAdmin admin = _admin();
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        admin.upgradeAndCall(ITransparentUpgradeableProxy(address(m)), v2, "");
+        vm.prank(owner);
+        admin.upgradeAndCall(ITransparentUpgradeableProxy(address(m)), v2, "");
+        assertEq(PentagonMarketplaceV3b(payable(address(m))).version(), 2);
+        assertEq(m.owner(), owner);
+        assertEq(m.feeBps(), 250);
+        assertTrue(m.isListingLive(address(a), 1));
+        _buy(buyer, a, 1, 1 ether, 1.025 ether);
+        assertEq(a.ownerOf(1), buyer);
     }
 }
